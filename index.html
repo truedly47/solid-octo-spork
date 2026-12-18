@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Spam Detector — EYOSIYAS ABEBE</title>
+<style>
+  :root {
+    --bg: #0b0f0c;
+    --panel: #111813;
+    --border: #1f3a26;
+    --text: #d6f5dc;
+    --muted: #7aa385;
+    --green: #33ff77;
+    --red: #ff4d5e;
+    --amber: #ffc857;
+    --blue: #5ab8ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select, textarea { font: inherit; }
+
+  /* ---------- INTRO ---------- */
+  #intro {
+    position: fixed; inset: 0; z-index: 100; background: #000; overflow: hidden;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  #introCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .intro-content { position: relative; z-index: 2; text-align: center; width: min(92vw, 640px);
+    pointer-events: none; }
+  .scene { width: 120px; height: 120px; margin: 0 auto 24px; perspective: 600px; }
+  .cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
+    animation: spin 6s linear infinite; }
+  .face { position: absolute; inset: 0; border: 1px solid var(--green);
+    background: rgba(51,255,119,0.06); color: var(--green);
+    font: 12px monospace; display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 0 14px rgba(51,255,119,0.25); }
+  .face.front  { transform: translateZ(60px); }
+  .face.back   { transform: rotateY(180deg) translateZ(60px); }
+  .face.right  { transform: rotateY(90deg) translateZ(60px); }
+  .face.left   { transform: rotateY(-90deg) translateZ(60px); }
+  .face.top    { transform: rotateX(90deg) translateZ(60px); }
+  .face.bottom { transform: rotateX(-90deg) translateZ(60px); }
+  @keyframes spin {
+    from { transform: rotateX(-20deg) rotateY(0deg); }
+    to   { transform: rotateX(-20deg) rotateY(360deg); }
+  }
+  .terminal { font: 14px/1.5 monospace; color: var(--green); text-align: left;
+    min-height: 130px; white-space: pre-wrap; text-shadow: 0 0 6px rgba(51,255,119,0.6); }
+  .title-wrap { margin-top: 28px; min-height: 90px; }
+  .glitch { font: 700 clamp(26px, 6vw, 44px) monospace; color: #eafff0; letter-spacing: 3px;
+    position: relative; display: inline-block; }
+  .glitch.jitter { animation: jitter 0.12s steps(2) infinite;
+    text-shadow: 2px 0 #ff2d55, -2px 0 #33ddff; }
+  @keyframes jitter {
+    0%   { transform: translate(0,0); }
+    50%  { transform: translate(-3px, 1px) skewX(4deg); }
+    100% { transform: translate(3px, -1px) skewX(-4deg); }
+  }
+  .madeby { margin-top: 10px; font: 14px monospace; color: var(--muted);
+    letter-spacing: 2px; opacity: 0; transition: opacity 0.6s; }
+  .madeby.show { opacity: 1; }
+  .hint { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; z-index: 2;
+    font: 12px monospace; color: var(--muted); opacity: 0.7; }
+
+  /* ---------- APP ---------- */
+  #app { min-height: 100%; padding: 28px 16px; display: none; }
+  #app.show { display: block; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  header h1 { font-size: 20px; margin: 0; color: var(--green); letter-spacing: 1px; }
+  .badge { font-size: 12px; color: var(--muted); border: 1px solid var(--border);
+    padding: 4px 8px; border-radius: 999px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px; margin-bottom: 16px; }
+  textarea { width: 100%; min-height: 120px; resize: vertical; background: #0a0f0b; color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 12px; outline: none; }
+  textarea:focus { border-color: var(--green); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  button { background: transparent; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 14px; cursor: pointer; }
+  button:hover { border-color: var(--green); color: var(--green); }
+  button.primary { background: var(--green); color: #04160a; border-color: var(--green); font-weight: 600; }
+  button.primary:hover { color: #04160a; opacity: 0.9; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .result { display: none; }
+  .result.show { display: block; }
+  .verdict { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
+  .verdict.spam { color: var(--red); }
+  .verdict.suspicious { color: var(--amber); }
+  .verdict.ham { color: var(--green); }
+  .conf-label { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .bar { height: 10px; background: #0a0f0b; border: 1px solid var(--border); border-radius: 999px;
+    overflow: hidden; margin-top: 6px; }
+  .bar > div { height: 100%; width: 0; transition: width 0.5s; }
+  .reason { margin-top: 12px; line-height: 1.5; }
+  .action { margin-top: 10px; font-size: 14px; color: var(--blue); }
+  .source { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .feedback { margin-top: 12px; }
+  .status { font-size: 13px; color: var(--muted); margin-top: 10px; min-height: 18px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select { width: 100%; background: #0a0f0b; color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; outline: none; }
+  .field input:focus, .field select:focus { border-color: var(--green); }
+  .hidden { display: none !important; }
+  .testlist { font-size: 13px; line-height: 1.6; }
+  .pass { color: var(--green); } .fail { color: var(--red); }
+  h2 { font-size: 15px; color: var(--green); margin: 0 0 10px; letter-spacing: 1px; }
+  .small { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ===== INTRO ===== -->
+<div id="intro" role="button" tabindex="0" aria-label="Tap or press Enter to continue">
+  <canvas id="introCanvas"></canvas>
+  <div class="intro-content">
+    <div class="scene"><div class="cube">
+      <div class="face front">ANALYZE</div>
+      <div class="face back">DETECT</div>
+      <div class="face right">FILTER</div>
+      <div class="face left">BLOCK</div>
+      <div class="face top">SCAN</div>
+      <div class="face bottom">SECURE</div>
+    </div></div>
+    <div class="terminal" id="terminal"></div>
+    <div class="title-wrap">
+      <div class="glitch" id="glitchTitle">EYOSIYAS ABEBE</div>
+      <div class="madeby" id="madeBy">Made by</div>
+    </div>
+  </div>
+  <div class="hint">Tap or press Enter to skip</div>
+</div>
+
+<!-- ===== APP ===== -->
+<div id="app">
+  <div class="wrap">
+    <header>
+      <h1>AI SPAM DETECTOR</h1>
+      <span class="badge" id="modeBadge">Mode: checking…</span>
+    </header>
+
+    <div class="card">
+      <textarea id="input" placeholder="Paste a message in English or Amharic…"></textarea>
+      <div class="row">
+        <button class="primary" id="analyzeBtn">Analyze</button>
+        <button id="clearBtn">Clear</button>
+        <button id="settingsBtn">Settings</button>
+        <button id="testBtn">Run test set</button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="card result" id="result">
+      <div class="verdict" id="verdict"></div>
+      <div class="conf-label" id="confLabel"></div>
+      <div class="bar"><div id="confBar"></div></div>
+      <div class="reason" id="reason"></div>
+      <div class="action" id="action"></div>
+      <div class="source" id="source"></div>
+      <div class="feedback row">
+        <button id="markSpam">Mark spam</button>
+        <button id="markHam">Mark not spam</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="testCard">
+      <h2>TEST SET</h2>
+      <div class="testlist" id="testList"></div>
+      <div class="status" id="testSummary"></div>
+    </div>
+
+    <div class="card hidden" id="settingsCard">
+      <h2>SETTINGS</h2>
+      <div class="field">
+        <label for="provider">Provider</label>
+        <select id="provider">
+          <option value="gemini">Google Gemini</option>
+          <option value="anthropic">Anthropic</option>
+          <option value="openai">OpenAI-compatible (e.g. pollinations.ai)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="apiKey">API key (stored only in this browser)</label>
+        <input id="apiKey" type="password" autocomplete="off" placeholder="Paste key here">
+      </div>
+      <div class="field">
+        <label for="model">Model</label>
+        <input id="model" type="text" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="endpoint">Endpoint</label>
+        <input id="endpoint" type="text" autocomplete="off">
+      </div>
+      <div class="row">
+        <button class="primary" id="saveSettings">Save</button>
+        <button id="clearKey">Remove key</button>
+      </div>
+      <div class="status" id="settingsStatus"></div>
+      <p class="small">Without a key, the app uses the offline keyword check only.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   CONFIG & STORAGE
+   ========================================================= */
+const PROVIDER_DEFAULTS = {
+  gemini:    { model: "gemini-2.5-flash-lite", endpoint: "https://generativelanguage.googleapis.com/v1beta" },
+  anthropic: { model: "claude-haiku-4-5",       endpoint: "https://api.anthropic.com/v1/messages" },
+  openai:    { model: "openai",                 endpoint: "https://text.pollinations.ai/openai" }
+};
+const SETTINGS_KEY = "spamdet.settings.v1";
+const FEEDBACK_KEY = "spamdet.feedback.v1";
+const FEEDBACK_CAP = 200;
+const FEEDBACK_SHOTS = 40;
+const REQUEST_TIMEOUT_MS = 20000;
+
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+    const provider = PROVIDER_DEFAULTS[s.provider] ? s.provider : "gemini";
+    return {
+      provider,
+      apiKey: s.apiKey || "",
+      model: s.model || PROVIDER_DEFAULTS[provider].model,
+      endpoint: s.endpoint || PROVIDER_DEFAULTS[provider].endpoint
+    };
+  } catch { return { provider: "gemini", apiKey: "", model: PROVIDER_DEFAULTS.gemini.model, endpoint: PROVIDER_DEFAULTS.gemini.endpoint }; }
+}
+function saveSettings(s) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
+
+function loadFeedback() {
+  try { return JSON.parse(localStorage.getItem(FEEDBACK_KEY) || "[]"); } catch { return []; }
+}
+function addFeedback(text, label) {
+  let list = loadFeedback();
+  list.push({ text, label, t: Date.now() });
+  if (list.length > FEEDBACK_CAP) list = list.slice(list.length - FEEDBACK_CAP);
+  localStorage.setItem(FEEDBACK_KEY, JSON.stringify(list));
+}
+
+/* =========================================================
+   NORMALIZATION
+   ========================================================= */
+function normalizeText(s) {
+  return String(s || "")
+    .normalize("NFKC")
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00AD]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/* =========================================================
+   OFFLINE FALLBACK (used only when AI is unavailable)
+   ========================================================= */
+const FALLBACK_PATTERNS = [
+  { re: /free money|click (here|the link)|you (have )?won|winner|lottery|prize|guaranteed (profit|return)|crypto|act now|limited time|bitcoin|claim your|urgent/i, w: 2 },
+  { re: /whatsapp me|telegram|dm me|send (me )?(money|cash)|western union|bank account|password|verify your account/i, w: 2 },
+  { re: /ነፃ ገንዘብ|ገንዘብ ያሸንፉ|አሸናፊ|ዕድለኛ|ዋስትና|ፈጣን ገቢ|ቴሌግራም|በነፃ ይመዝገቡ|ሊንኩን ይጫኑ/, w: 2 },
+  { re: /\b(hi|hello|thanks|meeting|tomorrow|see you|lunch|dinner|project|report)\b/i, w: -1 },
+  { re: /ሰላም|እንዴት ነህ|ነገ|ስብሰባ|አመሰግናለሁ|ምሳ|እራት/, w: -1 }
+];
+function fallbackClassify(text) {
+  const t = normalizeText(text);
+  let score = 0;
+  for (const p of FALLBACK_PATTERNS) if (p.re.test(t)) score += p.w;
+  if (score >= 3) return { verdict: "spam", confidence: 0.7, reason: "Contains several strong spam signals (prize, urgency, money transfer, or similar phrases)." };
+  if (score >= 2) return { verdict: "suspicious", confidence: 0.55, reason: "Contains a spam-like phrase. Review before trusting." };
+  if (score <= -1) return { verdict: "ham", confidence: 0.6, reason: "Looks like ordinary conversation." };
+  return { verdict: "suspicious", confidence: 0.4, reason: "Not enough signals to decide. The offline check is limited." };
+}
+
+/* =========================================================
+   AI CLASSIFICATION
+   ========================================================= */
+function buildSystemPrompt() {
+  const base = `You are a spam classifier for messages written in English and Amharic (Ethiopic script).
+Classify the user's message as one of: "spam", "suspicious", or "ham" (legitimate).
+Consider scams, phishing, prize or money offers, urgent payment demands, unsolicited promotions, and crypto or betting pitches.
+Respond ONLY with a JSON object, no other text:
+{"verdict":"spam|suspicious|ham","confidence":0.0-1.0,"reason":"one short plain-language sentence"}`;
+  const examples = loadFeedback().slice(-FEEDBACK_SHOTS);
+  if (!examples.length) return base;
+  const shots = examples.map(e => `Message: ${JSON.stringify(e.text)}\nLabel: ${e.label}`).join("\n\n");
+  return base + "\n\nUser-corrected examples to learn from:\n" + shots;
+}
+
+async function fetchWithTimeout(url, opts) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try { return await fetch(url, { ...opts, signal: controller.signal }); }
+  finally { clearTimeout(timer); }
+}
+
+function extractJson(raw) {
+  const m = String(raw || "").match(/\{[\s\S]*\}/);
+  if (!m) throw new Error("No JSON in model response");
+  return JSON.parse(m[0]);
+}
+
+async function callGemini(text, s, system) {
+  const base = (s.endpoint || PROVIDER_DEFAULTS.gemini.endpoint).replace(/\/+$/, "");
+  const model = (s.model || PROVIDER_DEFAULTS.gemini.model).replace(/^models\//, "").trim();
+  const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
+  const res = await fetchWithTimeout(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": s.apiKey.trim() },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: "Message:\n" + text }] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0 }
+    })
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = await res.json();
+  const raw = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+  return extractJson(raw);
+}
+
+async function callAnthropic(text, s, system) {
+  const url = (s.endpoint || PROVIDER_DEFAULTS.anthropic.endpoint).trim();
+  const res = await fetchWithTimeout(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": s.apiKey.trim(),
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+    },
+    body: JSON.stringify({
+      model: s.model || PROVIDER_DEFAULTS.anthropic.model,
+      max_tokens: 300,
+      system,
+      messages: [{ role: "user", content: "Message:\n" + text }]
+    })
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = await res.json();
+  const raw = (data?.content || []).filter(b => b.type === "text").map(b => b.text).join("");
+  return extractJson(raw);
+}
+
+async function callOpenAICompat(text, s, system) {
+  const base = (s.endpoint || PROVIDER_DEFAULTS.openai.endpoint).replace(/\/+$/, "");
+  const headers = { "Content-Type": "application/json" };
+  if (s.apiKey) headers["Authorization"] = "Bearer " + s.apiKey.trim();
+  const res = await fetchWithTimeout(base + "/chat/completions", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model: s.model || PROVIDER_DEFAULTS.openai.model,
+      temperature: 0,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: "Message:\n" + text }
+      ]
+    })
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = await res.json();
+  return extractJson(data?.choices?.[0]?.message?.content || "");
+}
+
+function validateResult(r) {
+  const verdict = ["spam", "suspicious", "ham"].includes(r.verdict) ? r.verdict : "suspicious";
+  let confidence = Number(r.confidence);
+  if (!Number.isFinite(confidence)) confidence = 0.5;
+  confidence = Math.min(1, Math.max(0, confidence));
+  const reason = String(r.reason || "No reason given.").slice(0, 300);
+  return { verdict, confidence, reason };
+}
+
+/* Main engine: AI first, offline fallback only if AI unavailable */
+async function classify(text) {
+  const norm = normalizeText(text);
+  if (!norm) throw new Error("Enter some text first.");
+  const s = loadSettings();
+  if (!s.apiKey && s.provider !== "openai") {
+    return { ...fallbackClassify(norm), source: "Offline keyword check (no API key set)" };
+  }
+  try {
+    const system = buildSystemPrompt();
+    let r;
+    if (s.provider === "gemini") r = await callGemini(norm, s, system);
+    else if (s.provider === "anthropic") r = await callAnthropic(norm, s, system);
+    else r = await callOpenAICompat(norm, s, system);
+    return { ...validateResult(r), source: `AI (${s.provider}, ${s.model})` };
+  } catch (err) {
+    const fb = fallbackClassify(norm);
+    return { ...fb, source: `Offline fallback. AI error: ${err.message}` };
+  }
+}
+
+/* =========================================================
+   UI: RESULT DISPLAY
+   ========================================================= */
+const ACTIONS = {
+  spam: { label: "SPAM", color: "var(--red)", action: "Suggested action: block or delete, and report the sender." },
+  suspicious: { label: "SUSPICIOUS", color: "var(--amber)", action: "Suggested action: review manually before replying or clicking links." },
+  ham: { label: "NOT SPAM", color: "var(--green)", action: "Suggested action: allow." }
+};
+let lastInput = "";
+let lastResult = null;
+
+function showResult(text, r) {
+  lastInput = text; lastResult = r;
+  const meta = ACTIONS[r.verdict];
+  const pct = Math.round(r.confidence * 100);
+  const v = document.getElementById("verdict");
+  v.className = "verdict " + r.verdict;
+  v.textContent = `${meta.label} — ${pct}%`;
+  document.getElementById("confLabel").textContent = `Confidence: ${pct}%`;
+  const bar = document.getElementById("confBar");
+  bar.style.background = meta.color;
+  bar.style.width = "0%";
+  requestAnimationFrame(() => requestAnimationFrame(() => bar.style.width = pct + "%"));
+  document.getElementById("reason").textContent = "Reason: " + r.reason;
+  document.getElementById("action").textContent = meta.action;
+  document.getElementById("source").textContent = "Source: " + r.source;
+  document.getElementById("result").classList.add("show");
+}
+
+function setStatus(msg) { document.getElementById("status").textContent = msg; }
+
+async function onAnalyze() {
+  const text = document.getElementById("input").value;
+  const btn = document.getElementById("analyzeBtn");
+  btn.disabled = true; setStatus("Analyzing…");
+  try {
+    const r = await classify(text);
+    showResult(text, r);
+    setStatus("");
+  } catch (e) {
+    setStatus(e.message);
+  } finally { btn.disabled = false; }
+}
+
+function onFeedback(label) {
+  if (!lastInput) return;
+  addFeedback(lastInput, label);
+  setStatus(`Saved as "${label}". It will guide future AI classifications.`);
+}
+
+/* =========================================================
+   TEST SET
+   ========================================================= */
+const TEST_SET = [
+  { text: "Congratulations! You have won 5,000,000 birr. Send your bank account details now to claim.", expect: "spam" },
+  { text: "Hi, are we still meeting for lunch tomorrow at 1pm?", expect: "ham" },
+  { text: "ዕድለኛ ነዎት! ለመቀበል ባንክ ሂሳብ ቁጥርዎን አሁኑኑ ይላኩ።", expect: "spam" },
+  { text: "ሰላም፣ ነገ ስብሰባው በ3 ሰዓት ነው። አመሰግናለሁ።", expect: "ham" },
+  { text: "Guaranteed 300% profit in 24 hours! Invest in our crypto now, limited time offer.", expect: "spam" },
+  { text: "Your monthly report is attached. Let me know if you have questions.", expect: "ham" }
+];
+
+async function onRunTests() {
+  const btn = document.getElementById("testBtn");
+  const list = document.getElementById("testList");
+  const summary = document.getElementById("testSummary");
+  document.getElementById("testCard").classList.remove("hidden");
+  btn.disabled = true; list.innerHTML = ""; summary.textContent = "Running…";
+  let pass = 0;
+  for (const t of TEST_SET) {
+    const r = await classify(t.text);
+    const ok = r.verdict === t.expect || (t.expect === "spam" && r.verdict === "suspicious" && false);
+    if (ok) pass++;
+    const line = document.createElement("div");
+    line.className = ok ? "pass" : "fail";
+    line.textContent = `${ok ? "✔" : "✘"} expected ${t.expect}, got ${r.verdict} (${Math.round(r.confidence*100)}%) — ${t.text.slice(0, 60)}${t.text.length > 60 ? "…" : ""}`;
+    list.appendChild(line);
+  }
+  summary.textContent = `Accuracy: ${pass}/${TEST_SET.length} (${Math.round(pass / TEST_SET.length * 100)}%)`;
+  btn.disabled = false;
+  updateModeBadge();
+}
+
+/* =========================================================
+   SETTINGS UI
+   ========================================================= */
+function fillSettingsForm() {
+  const s = loadSettings();
+  document.getElementById("provider").value = s.provider;
+  document.getElementById("apiKey").value = s.apiKey;
+  document.getElementById("model").value = s.model;
+  document.getElementById("endpoint").value = s.endpoint;
+}
+function onProviderChange() {
+  const p = document.getElementById("provider").value;
+  document.getElementById("model").value = PROVIDER_DEFAULTS[p].model;
+  document.getElementById("endpoint").value = PROVIDER_DEFAULTS[p].endpoint;
+}
+function onSaveSettings() {
+  const s = {
+    provider: document.getElementById("provider").value,
+    apiKey: document.getElementById("apiKey").value.trim(),
+    model: document.getElementById("model").value.trim(),
+    endpoint: document.getElementById("endpoint").value.trim()
+  };
+  saveSettings(s);
+  document.getElementById("settingsStatus").textContent = "Saved in this browser.";
+  updateModeBadge();
+}
+function onClearKey() {
+  document.getElementById("apiKey").value = "";
+  onSaveSettings();
+  document.getElementById("settingsStatus").textContent = "Key removed.";
+}
+function updateModeBadge() {
+  const s = loadSettings();
+  const badge = document.getElementById("modeBadge");
+  badge.textContent = s.apiKey || s.provider === "openai"
+    ? `Mode: AI (${s.provider})`
+    : "Mode: offline fallback (no key)";
+}
+
+/* =========================================================
+   INTRO (matrix rain, cube, beeps, glitch reveal)
+   ========================================================= */
+let introDone = false;
+let audioCtx = null;
+
+function beep(freq = 880, dur = 0.06) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "square"; o.frequency.value = freq;
+    g.gain.value = 0.04;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch {}
+}
+
+const RAIN_CHARS = "アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEFｦｱｳｴｵｶｷｹｺｻｼｽｾｿﾀﾂﾃﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ" +
+  "ሀለሐመሠረሰሸቀበተኀነኘአከወዐዘዠየደጀገጠጨጰጸፀፈፐ";
+
+function startRain(canvas) {
+  const ctx = canvas.getContext("2d");
+  const fontSize = 16;
+  let cols, drops;
+  function resize() {
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    cols = Math.floor(canvas.width / fontSize);
+    drops = Array.from({ length: cols }, () => Math.random() * -50);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+  const timer = setInterval(() => {
+    ctx.fillStyle = "rgba(0,0,0,0.08)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#33ff77";
+    ctx.font = fontSize + "px monospace";
+    for (let i = 0; i < cols; i++) {
+      const ch = RAIN_CHARS[Math.floor(Math.random() * RAIN_CHARS.length)];
+      ctx.fillText(ch, i * fontSize, drops[i] * fontSize);
+      if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    }
+  }, 40);
+  return () => { clearInterval(timer); window.removeEventListener("resize", resize); };
+}
+
+function typeLines(lines, onDone) {
+  const term = document.getElementById("terminal");
+  let i = 0;
+  function next() {
+    if (introDone) return;
+    if (i >= lines.length) { onDone(); return; }
+    let line = lines[i++] + "\n";
+    let j = 0;
+    const tick = setInterval(() => {
+      if (introDone) { clearInterval(tick); return; }
+      term.textContent += line[j++];
+      if (j % 3 === 0) beep(600 + Math.random() * 600, 0.02);
+      if (j >= line.length) { clearInterval(tick); setTimeout(next, 180); }
+    }, 18);
+  }
+  next();
+}
+
+function glitchReveal(onDone) {
+  const el = document.getElementById("glitchTitle");
+  const target = "EYOSIYAS ABEBE";
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#$%&@";
+  let frame = 0;
+  el.classList.add("jitter");
+  const timer = setInterval(() => {
+    if (introDone) { clearInterval(timer); return; }
+    frame++;
+    let out = "";
+    for (let k = 0; k < target.length; k++) {
+      if (target[k] === " ") { out += " "; continue; }
+      out += frame > k * 2 + 12 ? target[k] : chars[Math.floor(Math.random() * chars.length)];
+    }
+    el.textContent = out;
+    if (frame % 4 === 0) beep(300 + Math.random() * 400, 0.03);
+    if (frame > target.length * 2 + 14) {
+      clearInterval(timer);
+      el.textContent = target;
+      el.classList.remove("jitter");
+      document.getElementById("madeBy").classList.add("show");
+      setTimeout(onDone, 1400);
+    }
+  }, 60);
+}
+
+function endIntro() {
+  if (introDone) return;
+  introDone = true;
+  document.getElementById("intro").style.display = "none";
+  document.getElementById("app").classList.add("show");
+  if (stopRain) stopRain();
+  if (audioCtx) audioCtx.close().catch(() => {});
+}
+
+let stopRain = null;
+function startIntro() {
+  stopRain = startRain(document.getElementById("introCanvas"));
+  typeLines([
+    "> INITIALIZING SECURE CHANNEL...",
+    "> BYPASSING FIREWALL........ OK",
+    "> LOADING SPAM SIGNATURES.... OK",
+    "> SYNCING ETHIOPIC MODULES... OK",
+    "> ALL SYSTEMS NOMINAL"
+  ], () => glitchReveal(endIntro));
+  // Safety: auto-finish if something stalls
+  setTimeout(endIntro, 16000);
+}
+
+/* =========================================================
+   WIRING
+   ========================================================= */
+document.getElementById("analyzeBtn").addEventListener("click", onAnalyze);
+document.getElementById("clearBtn").addEventListener("click", () => {
+  document.getElementById("input").value = "";
+  document.getElementById("result").classList.remove("show");
+  setStatus("");
+});
+document.getElementById("settingsBtn").addEventListener("click", () => {
+  const card = document.getElementById("settingsCard");
+  card.classList.toggle("hidden");
+  if (!card.classList.contains("hidden")) fillSettingsForm();
+});
+document.getElementById("testBtn").addEventListener("click", onRunTests);
+document.getElementById("markSpam").addEventListener("click", () => onFeedback("spam"));
+document.getElementById("markHam").addEventListener("click", () => onFeedback("ham"));
+document.getElementById("provider").addEventListener("change", onProviderChange);
+document.getElementById("saveSettings").addEventListener("click", onSaveSettings);
+document.getElementById("clearKey").addEventListener("click", onClearKey);
+document.getElementById("input").addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) onAnalyze();
+});
+
+// Intro skip: tap/click or Enter
+const introEl = document.getElementById("intro");
+introEl.addEventListener("click", endIntro);
+introEl.addEventListener("touchstart", endIntro, { passive: true });
+document.addEventListener("keydown", e => {
+  if (!introDone && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); endIntro(); }
+});
+
+updateModeBadge();
+startIntro();
+</script>
+</body>
+</html>
